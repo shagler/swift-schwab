@@ -1,27 +1,23 @@
 
 import Foundation
 
-class APIThrottler {
+actor APIThrottler {
     private var lastRequestTime: Date?
     private let minimumInterval: TimeInterval
-    
+
     init(minimumInterval: TimeInterval) {
         self.minimumInterval = minimumInterval
     }
-    
-    func throttle(completion: @escaping () -> Void) {
+
+    func throttle() async {
         let now = Date()
-        if let lastRequestTime = lastRequestTime,
-           now.timeIntervalSince(lastRequestTime) < minimumInterval {
-            let delay = minimumInterval - now.timeIntervalSince(lastRequestTime)
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                self.lastRequestTime = Date()
-                completion()
+        if let last = lastRequestTime {
+            let elapsed = now.timeIntervalSince(last)
+            if elapsed < minimumInterval {
+                let delay = UInt64((minimumInterval - elapsed) * 1_000_000_000)
+                try? await Task.sleep(nanoseconds: delay)
             }
         }
-        else {
-            self.lastRequestTime = now
-            completion()
-        }
+        lastRequestTime = Date()
     }
 }
